@@ -80,7 +80,8 @@ class PatientService {
         .insert({...patient.toRow(), 'unit_id': patient.unitId})
         .select('id')
         .single();
-    UsageCounters.bump('patient', summary: 'Admitted ${patient.name}');
+    // No patient details: the activity feed is read across all wards (admins).
+    UsageCounters.bump('patient', summary: 'A patient was admitted');
     return row['id'] as String;
   }
 
