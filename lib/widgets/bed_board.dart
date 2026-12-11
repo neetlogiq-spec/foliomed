@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../clinical/patient_status.dart';
 import '../clinical/stay.dart';
 import '../models/patient.dart';
 import '../screens/patients/patient_board.dart';
