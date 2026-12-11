@@ -97,6 +97,7 @@ void main() {
       expect(notificationBody(k('newborn_send')), contains('been sent'));
       expect(notificationBody(k('newborn_results')), contains('results back'));
       expect(notificationBody(k('general')), contains('has this been done'));
+      expect(notificationBody(k('general')), isNot(contains('Anaya')));
     });
 
     test('notification ids are stable and non-negative', () {

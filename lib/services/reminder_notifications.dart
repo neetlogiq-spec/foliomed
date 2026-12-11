@@ -32,6 +32,8 @@ class ReminderNotifications {
     channelDescription: 'Investigations and other timed tasks for your wards',
     importance: Importance.high,
     priority: Priority.high,
+    // A locked phone shows only that a reminder came, not the patient.
+    visibility: NotificationVisibility.private,
   );
 
   static bool get isSupported =>
@@ -138,7 +140,8 @@ class ReminderNotifications {
 /// What the phone notification says for each kind of reminder.
 @visibleForTesting
 String notificationBody(PatientReminder r) {
-  final who = r.patientName.isEmpty ? 'Patient' : r.patientName;
+  // No patient name: an alert can be seen by anyone near the phone.
+  const who = 'A patient';
   return switch (r.kind) {
     'newborn_prep' =>
       '$who — get ready: CBC, TSH, blood grouping, TSB, RFT and OAE.',

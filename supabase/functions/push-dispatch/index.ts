@@ -119,7 +119,8 @@ async function sendOne(project: string, accessToken: string, token: string, row:
           data,
           android: {
             priority: row.high_priority ? "HIGH" : "NORMAL",
-            notification: { channel_id: row.channel },
+            // PRIVATE: a locked phone shows only the app name, not the patient or note.
+            notification: { channel_id: row.channel, visibility: "PRIVATE" },
           },
           apns: {
             headers: { "apns-priority": row.high_priority ? "10" : "5" },

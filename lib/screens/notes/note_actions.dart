@@ -35,8 +35,8 @@ Future<void> askDeleteNote(BuildContext context, Note note) async {
 }
 
 /// A [NoteTile] with the signed-in user's actions: nurses confirm through
-/// the confirm sheet (to record what was done); doctors confirm in one tap
-/// and may delete.
+/// the confirm sheet (to record what was done); doctors confirm in one tap.
+/// Only a note's author (or an admin) may delete it.
 class FeedNote extends StatelessWidget {
   const FeedNote({super.key, required this.note});
 
@@ -47,7 +47,9 @@ class FeedNote extends StatelessWidget {
     final me = context.read<AccountProvider>().currentUser;
     final feed = context.read<WardFeed>();
     final nurse = me?.role == UserRole.nurse;
-    final mayDelete = !nurse || (me != null && me.uid == note.authorId);
+    // The database also lets the ward owner delete; the button is shown to
+    // the author and admins.
+    final mayDelete = me != null && (me.uid == note.authorId || me.role == UserRole.admin);
     return NoteTile(
       note: note,
       onOpen: () => showNoteThread(context, note),

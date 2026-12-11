@@ -52,7 +52,9 @@ Firestore → Postgres mapping: `users`→`profiles`, `wards`, `patients`,
 - Deleting a ward / patient / note cascades in Postgres; a trigger strips deleted ward codes from profiles.
 - `delete_my_account()` deletes the auth user and cascades everything they own.
 - `dashboard_counts()` is admin-only; `public_activity()` exposes type + time only (summaries can contain patient names).
-- RLS: ward members only for patients / notes / comments; profiles are readable by any signed-in user, writable only by their owner.
+- RLS: ward members only for patients / notes / comments; profiles are readable by yourself, wardmates and admins. Through the API you can change only your own name, photo and specialty (`guard_profile_self_edit`); membership changes only via `join_ward` / `leave_ward`, and sign-up metadata never grants a ward (migration `20261211000000_access_hardening`).
+- Notes and replies: author (and patient name, confirmer) are stamped by the database; only the author edits a note's text; a note or reply is deleted by its author, the ward owner or an admin; replies can't be edited. When a ward's creator deletes their account, ownership passes to another member (doctors first). `recent_activity` is admin-only and never carries patient names.
+- `join_ward()` refuses after 10 wrong codes in 15 minutes (`ward_join_attempts`, no client access); a new ward's creator can always join it. Push and reminder notifications are `PRIVATE` on Android, and their text never carries patient names or note text: only the bed ("Bed 4", else "A patient"), the ward and the sender. Job and reminder titles are still shown as typed.
 
 - Patients: `patient_code` (FM000123) is assigned by the database, system-wide unique and immutable; `hospital_id` is optional free text; `age` + `age_unit` (days/months/years).
 - Lifecycle goes through RPCs only: `discharge_patient`, `readmit_patient`, `transfer_patient` (caller must be in both wards; notes and replies move with the patient). Each writes a timeline note (category Discharge / Admission / Transfer). `status` drives `is_active` via trigger.

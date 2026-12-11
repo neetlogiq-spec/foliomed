@@ -23,7 +23,7 @@ android {
     defaultConfig {
         applicationId = "com.foliomed.app"
         minSdk = flutter.minSdkVersion
-        targetSdk = 35 // Google Play's current minimum for new apps
+        targetSdk = 36 // Google Play requires Android 16 (API 36) for new apps and updates from 31 Aug 2026
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
