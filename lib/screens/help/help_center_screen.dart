@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../utils/app_theme.dart';
 import '../../utils/app_typography.dart';
 import '../../utils/haptics.dart';
+import '../../widgets/guided_tour.dart';
 import '../../widgets/inset_group.dart';
 import '../../widgets/large_title_app_bar.dart';
 import 'help_topics.dart';
@@ -87,6 +88,17 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
                           children: [for (final (s, t) in results) _Answer(topic: t, section: s.title)],
                         )
                 else ...[
+                  InsetGroup(children: [
+                    SettingsRow(
+                      icon: Icons.tour_outlined,
+                      iconColor: AppColors.primary,
+                      title: 'Take the Tour',
+                      subtitle: 'How the Patients tab reads, in six cards',
+                      showChevron: true,
+                      onTap: () => showGuidedTour(context),
+                    ),
+                  ]),
+                  const SizedBox(height: 24),
                   if (popular.isNotEmpty)
                     InsetGroup(
                       header: 'Popular',

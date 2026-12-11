@@ -25,3 +25,15 @@ String? toTimestampOrNull(DateTime? value) =>
     value?.toUtc().toIso8601String();
 
 String toTimestamp(DateTime value) => value.toUtc().toIso8601String();
+
+/// A Postgres `date` ("2026-12-11") as a local calendar day.
+DateTime? parseDateOrNull(Object? value) {
+  final d = value is DateTime ? value : (value is String ? DateTime.tryParse(value) : null);
+  return d == null ? null : DateTime(d.year, d.month, d.day);
+}
+
+/// A calendar day as a Postgres `date` ("2026-12-11").
+String? toDateOrNull(DateTime? value) => value == null
+    ? null
+    : '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-'
+        '${value.day.toString().padLeft(2, '0')}';

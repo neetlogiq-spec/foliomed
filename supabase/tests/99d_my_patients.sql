@@ -54,9 +54,11 @@ set role authenticated; set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000
 select public.discharge_patient('cccccccc-0000-0000-0000-000000000001', '');
 reset role;
 do $$ begin
-  if exists (select 1 from public.patient_follows where patient_id = 'cccccccc-0000-0000-0000-000000000001') then
-    raise exception 'DISCHARGE DID NOT END FOLLOW'; end if;
-  raise notice 'discharge ends follows';
+  -- Since the watch list (20261211020000) a follow lasts a week after discharge.
+  if not exists (select 1 from public.patient_follows where patient_id = 'cccccccc-0000-0000-0000-000000000001'
+                   and until > now() + interval '6 days' and until <= now() + interval '7 days') then
+    raise exception 'DISCHARGE DID NOT START THE WEEK'; end if;
+  raise notice 'discharge keeps the follow for a week';
 end $$;
 
 -- Consultant and tags: limits; wards start with a tag list.

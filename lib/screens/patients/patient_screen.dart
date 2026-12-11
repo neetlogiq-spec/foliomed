@@ -5,11 +5,13 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../clinical/early_warning.dart';
+import '../../clinical/stay.dart';
 import '../../models/app_user.dart';
 import '../../models/note.dart';
 import '../../models/patient.dart';
 import '../../models/ward.dart';
 import '../../providers/account_provider.dart';
+import '../../providers/follows.dart';
 import '../../providers/unit_provider.dart';
 import '../../providers/ward_feed.dart';
 import '../../services/patient_service.dart';
@@ -31,6 +33,7 @@ import '../../widgets/patient_status_card.dart';
 import '../../widgets/patient_team_section.dart';
 import '../../widgets/newborn_tracking_section.dart';
 import '../../widgets/patient_actions.dart';
+import '../../widgets/patient_consults_section.dart';
 import '../../widgets/patient_forms_section.dart';
 import '../../widgets/patient_infusions_section.dart';
 import '../../widgets/patient_labs_section.dart';
@@ -57,6 +60,7 @@ const _eventKinds = {
   'photo',
   'infusion',
   'allergy',
+  'consult',
 };
 
 /// One patient, laid out like a contact card: who they are and quick
@@ -132,7 +136,11 @@ class _PatientScreenState extends State<PatientScreen> {
         _loadWard(p.wardId);
         return _shell(
           title: p.name,
-          actions: [if (p.isActive) FollowButton(patient: p), PatientActionsButton(patient: p)],
+          actions: [
+            // Discharged: still followable for a week (the watch list).
+            if (p.isActive || context.watch<Follows>().follows(p.id) || _inWatchWindow(p)) FollowButton(patient: p),
+            PatientActionsButton(patient: p),
+          ],
           body: SliverPadding(
             padding: withBottomBarInset(context, const EdgeInsets.fromLTRB(16, 4, 16, 32)),
             sliver: SliverList.list(children: [
@@ -176,6 +184,12 @@ class _PatientScreenState extends State<PatientScreen> {
         child: Text(label, style: AppTypography.subheadline(color: AppColors.textPrimary, weight: FontWeight.w600)),
       );
 
+  /// Discharged within the last week: can still be followed.
+  bool _inWatchWindow(Patient p) {
+    final at = p.dischargedAt;
+    return p.isDischarged && at != null && DateTime.now().difference(at) < const Duration(days: 7);
+  }
+
   bool get _canPrescribe {
     final u = context.read<AccountProvider>().currentUser;
     return u?.role == UserRole.doctor || (_ward?.ownedBy(u?.uid ?? '') ?? false);
@@ -193,6 +207,8 @@ class _PatientScreenState extends State<PatientScreen> {
           PatientTeamSection(patient: p, ward: _ward),
           const SizedBox(height: 24),
         ],
+        PatientConsultsSection(key: ValueKey('consults-${p.id}'), patient: p, canWrite: _canPrescribe),
+        const SizedBox(height: 24),
         PatientFormsSection(key: ValueKey('forms-${p.id}'), patient: p),
         const SizedBox(height: 24),
         PatientLabsSection(key: ValueKey('labs-${p.id}'), patient: p),
@@ -317,8 +333,10 @@ class _Header extends StatelessWidget {
       if (ward != null) ward!.name,
       if (unit != null) unit,
     ].join(' · ');
+    final stay = stayBadges(p, DateTime.now());
     final chips = <(String, Color)>[
       if (p.isDischarged) ('Discharged', AppColors.textSecondary),
+      if (stay != null) (stay.pod == null ? stay.day : '${stay.day} · ${stay.pod}', AppColors.primary),
       if (hours != null && hours < 24 * 7) ('$hours h of life', AppColors.primary) else (p.ageLabel, AppColors.primary),
       if (p.gender.isNotEmpty) (p.gender, AppColors.secondary),
       if (p.bloodGroup != null) (p.bloodGroup!, AppColors.danger),

@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../clinical/stay.dart';
 import '../models/patient.dart';
 import '../models/ward.dart';
 import '../providers/follows.dart';
@@ -10,6 +11,7 @@ import '../screens/patients/patient_board.dart';
 import '../services/patient_service.dart';
 import '../utils/app_theme.dart';
 import '../utils/app_typography.dart';
+import '../utils/formatting.dart';
 import '../utils/friendly_error.dart';
 import '../utils/haptics.dart';
 import 'app_alert_dialog.dart';
@@ -67,6 +69,7 @@ class PatientTeamSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = patient;
     final editable = p.isActive;
+    final now = DateTime.now();
     return InsetGroup(
       header: 'Team',
       dividerIndent: 16,
@@ -82,8 +85,64 @@ class PatientTeamSection extends StatelessWidget {
           value: p.tags.isEmpty ? 'None' : null,
           onTap: editable ? () => _pickTags(context) : null,
         ),
+        SettingsRow(
+          title: 'Surgery Date',
+          value: _surgeryValue(p, now),
+          onTap: editable ? () => _pickDay(context, surgery: true) : null,
+        ),
+        SettingsRow(
+          title: 'Planned Discharge',
+          value: p.expectedDischargeOn == null
+              ? 'Not set'
+              : '${relativeDayLabel(p.expectedDischargeOn!, now)} · ${formatDay(p.expectedDischargeOn!)}',
+          onTap: editable ? () => _pickDay(context, surgery: false) : null,
+        ),
       ],
     );
+  }
+
+  static String _surgeryValue(Patient p, DateTime now) {
+    final day = p.operatedOn;
+    if (day == null) return 'None';
+    final pod = postOpDay(day, now);
+    return pod == null ? '${formatDay(day)} · planned' : '${formatDay(day)} · POD $pod';
+  }
+
+  /// Surgery date (POD 0 is that day) or planned discharge, with Clear.
+  Future<void> _pickDay(BuildContext context, {required bool surgery}) async {
+    final current = surgery ? patient.operatedOn : patient.expectedDischargeOn;
+    final today = DateTime.now();
+    final admitted = patient.admittedAt.toLocal();
+    if (current != null) {
+      final choice = await showOptionSheet<String>(
+        context,
+        title: surgery ? 'Surgery Date' : 'Planned Discharge',
+        options: const {'change': 'Change Date', 'clear': 'Clear'},
+      );
+      if (choice == null || !context.mounted) return;
+      if (choice == 'clear') {
+        await _run(context, () => surgery
+            ? PatientService().setSurgeryDate(patient.id, null)
+            : PatientService().setPlannedDischarge(patient.id, null));
+        return;
+      }
+    }
+    final first = DateTime(admitted.year, admitted.month, admitted.day).subtract(const Duration(days: 30));
+    final last = DateTime(today.year, today.month, today.day).add(const Duration(days: 180));
+    var initial = current ?? DateTime(today.year, today.month, today.day);
+    if (initial.isBefore(first)) initial = first;
+    if (initial.isAfter(last)) initial = last;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: first,
+      lastDate: last,
+      helpText: surgery ? 'Surgery date' : 'Planned discharge',
+    );
+    if (picked == null || !context.mounted) return;
+    await _run(context, () => surgery
+        ? PatientService().setSurgeryDate(patient.id, picked)
+        : PatientService().setPlannedDischarge(patient.id, picked));
   }
 
   Future<void> _pickConsultant(BuildContext context) async {

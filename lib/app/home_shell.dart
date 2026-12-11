@@ -26,6 +26,7 @@ import '../services/reminder_notifications.dart';
 import '../utils/app_theme.dart';
 import '../utils/app_typography.dart';
 import '../utils/haptics.dart';
+import '../widgets/guided_tour.dart';
 import '../widgets/reminder_widgets.dart';
 
 /// One tab: what it shows and how it's labelled.
@@ -87,6 +88,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       if (!mounted) return;
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => PatientScreen(patientId: patientId)));
     };
+    // First run: a short tour of the Patients tab (once per device).
+    if (widget.role != UserRole.admin) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) maybeShowTour(context);
+      });
+    }
   }
 
   @override
