@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/patient.dart';
+import '../models/row_parsing.dart';
 import 'usage_counters.dart';
 import 'supabase_service.dart';
 
@@ -179,6 +180,22 @@ class PatientService {
   /// Clinical tags; any ward member.
   Future<void> setTags(String patientId, List<String> tags) async {
     final rows = await _patients.update({'tags': tags}).eq('id', patientId).select('id');
+    if (rows.isEmpty) {
+      throw const PostgrestException(
+          message: "You can't edit this patient — you may no longer be in their ward.", code: '42501');
+    }
+  }
+
+  /// Day of surgery for the post-op day (null clears); any ward member.
+  Future<void> setSurgeryDate(String patientId, DateTime? day) =>
+      _setColumns(patientId, {'operated_on': toDateOrNull(day)});
+
+  /// Planned discharge day (null clears); any ward member.
+  Future<void> setPlannedDischarge(String patientId, DateTime? day) =>
+      _setColumns(patientId, {'expected_discharge_on': toDateOrNull(day)});
+
+  Future<void> _setColumns(String patientId, Map<String, dynamic> values) async {
+    final rows = await _patients.update(values).eq('id', patientId).select('id');
     if (rows.isEmpty) {
       throw const PostgrestException(
           message: "You can't edit this patient — you may no longer be in their ward.", code: '42501');

@@ -18,6 +18,19 @@ enum AgeUnit {
       );
 }
 
+/// How the patient came in. Shown as a tag on the board and used to sort.
+enum AdmissionType {
+  emergency('Emergency'),
+  elective('Elective'),
+  referred('Referred');
+
+  const AdmissionType(this.label);
+  final String label;
+
+  static AdmissionType? fromName(String? value) =>
+      AdmissionType.values.where((t) => t.name == value).firstOrNull;
+}
+
 enum PatientStatus {
   admitted,
   discharged;
@@ -114,6 +127,17 @@ class Patient {
   /// PatientService.setTags, never by [toRow].
   final List<String> tags;
 
+  /// How the patient came in; null = not set. Written by [toRow].
+  final AdmissionType? admissionType;
+
+  /// Day of surgery (post-op day count). Saved by
+  /// PatientService.setSurgeryDate, never by [toRow].
+  final DateTime? operatedOn;
+
+  /// Planned discharge day ("Discharges due" on the board). Saved by
+  /// PatientService.setPlannedDischarge, never by [toRow].
+  final DateTime? expectedDischargeOn;
+
   const Patient({
     required this.id,
     this.patientCode = '',
@@ -159,6 +183,9 @@ class Patient {
     this.nkaRecordedByName,
     this.consultant,
     this.tags = const [],
+    this.admissionType,
+    this.operatedOn,
+    this.expectedDischargeOn,
   });
 
   /// "39+2 wk", or null when not recorded.
@@ -231,6 +258,9 @@ class Patient {
       nkaRecordedByName: row['nka_recorded_by_name'] as String?,
       consultant: row['consultant'] as String?,
       tags: (row['tags'] as List?)?.cast<String>() ?? const [],
+      admissionType: AdmissionType.fromName(row['admission_type'] as String?),
+      operatedOn: parseDateOrNull(row['operated_on']),
+      expectedDischargeOn: parseDateOrNull(row['expected_discharge_on']),
     );
   }
 
@@ -265,6 +295,7 @@ class Patient {
       'mother_age': motherAge,
       'gravida_para': _blankToNull(gravidaPara),
       'consultant': _blankToNull(consultant),
+      'admission_type': admissionType?.name,
     };
   }
 
@@ -324,6 +355,9 @@ class Patient {
       nkaRecordedByName: nkaRecordedByName,
       consultant: consultant,
       tags: tags,
+      admissionType: admissionType,
+      operatedOn: operatedOn,
+      expectedDischargeOn: expectedDischargeOn,
     );
   }
 

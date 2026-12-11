@@ -1,4 +1,6 @@
 import '../../clinical/patient_status.dart';
+import '../../clinical/stay.dart';
+import '../../models/consult.dart';
 import '../../models/newborn_tracking.dart';
 import '../../models/note.dart';
 import '../../models/observation.dart';
@@ -19,6 +21,8 @@ class PatientSignals {
     this.status,
     this.followed = false,
     this.involved = false,
+    this.consults = const [],
+    this.newConsult = false,
   });
 
   static const none = PatientSignals();
@@ -43,6 +47,12 @@ class PatientSignals {
   /// I wrote a note on them in the last 48 h, or have an open job for them.
   final bool involved;
 
+  /// Specialties waiting to see them, or seen in the last 48 h.
+  final List<ConsultChip> consults;
+
+  /// Referred or seen by another specialty in the last 48 h.
+  final bool newConsult;
+
   /// In "My patients".
   bool get mine => followed || involved;
 
@@ -63,6 +73,8 @@ class PatientSignals {
         status: s,
         followed: followed ?? this.followed,
         involved: involved ?? this.involved,
+        consults: consults,
+        newConsult: newConsult,
       );
 }
 
@@ -74,6 +86,7 @@ Map<String, PatientSignals> patientSignals({
   required Iterable<Note> notes,
   Set<String> phototherapy = const {},
   Map<String, int> latestWeightG = const {},
+  Iterable<Consult> consults = const [],
 }) {
   final overdue = <String, int>{}, open = <String, int>{}, urgentJob = <String, int>{}, urgentNote = <String, int>{};
   void bump(Map<String, int> m, String id) => m[id] = (m[id] ?? 0) + 1;
@@ -88,7 +101,12 @@ Map<String, PatientSignals> patientSignals({
   for (final n in notes) {
     if (n.isUrgent && !n.isConfirmed) bump(urgentNote, n.patientId);
   }
-  final ids = {...overdue.keys, ...open.keys, ...urgentNote.keys, ...phototherapy, ...latestWeightG.keys};
+  final chips = consultChips(consults, now);
+  final newConsults = patientsWithNewConsults(consults, now);
+  final ids = {
+    ...overdue.keys, ...open.keys, ...urgentNote.keys, ...phototherapy, ...latestWeightG.keys,
+    ...chips.keys, ...newConsults,
+  };
   return {
     for (final id in ids)
       id: PatientSignals(
@@ -98,6 +116,8 @@ Map<String, PatientSignals> patientSignals({
         urgentJobs: urgentJob[id] ?? 0,
         urgentNotes: urgentNote[id] ?? 0,
         latestWeightG: latestWeightG[id],
+        consults: chips[id] ?? const [],
+        newConsult: newConsults.contains(id),
       ),
   };
 }
@@ -171,6 +191,8 @@ enum PatientFilter {
   admitted('Admitted'),
   mine('My Patients'),
   attention('Needs Attention'),
+  dischargeDue('Discharges Due'),
+  consults('New Consults'),
   newborns('Newborns'),
   phototherapy('Phototherapy'),
   discharged('Discharged');
@@ -178,10 +200,15 @@ enum PatientFilter {
   const PatientFilter(this.label);
   final String label;
 
-  bool keeps(Patient p, PatientSignals s) => switch (this) {
+  /// Only shown above the list when something matches (or it's selected).
+  bool get onlyWhenUsed => this == dischargeDue || this == consults;
+
+  bool keeps(Patient p, PatientSignals s, [DateTime? now]) => switch (this) {
         admitted || discharged => true,
         mine => s.mine,
         attention => s.needsAttention,
+        dischargeDue => isDischargeDue(p, now ?? DateTime.now()),
+        consults => s.newConsult,
         newborns => p.bornAt != null,
         phototherapy => s.phototherapy,
       };
@@ -191,7 +218,11 @@ enum PatientSort {
   bed('Bed'),
   name('Name'),
   newest('Newest'),
-  attention('Needs Attention First');
+  attention('Needs Attention First'),
+  consultant('Consultant'),
+  age('Age, Youngest First'),
+  admissionType('Admission Type'),
+  postOp('Post-op Day');
 
   const PatientSort(this.label);
   final String label;
@@ -207,7 +238,18 @@ int compareBeds(String a, String b) {
   return a.toLowerCase().compareTo(b.toLowerCase());
 }
 
-List<Patient> sortPatients(List<Patient> list, PatientSort sort, Map<String, PatientSignals> signals) {
+/// Short label for the sort button.
+String sortButtonLabel(PatientSort s) => switch (s) {
+      PatientSort.attention => 'Attention',
+      PatientSort.age => 'Age',
+      PatientSort.admissionType => 'Type',
+      PatientSort.postOp => 'POD',
+      _ => s.label,
+    };
+
+List<Patient> sortPatients(List<Patient> list, PatientSort sort, Map<String, PatientSignals> signals,
+    [DateTime? now]) {
+  final at = now ?? DateTime.now();
   int byBed(Patient a, Patient b) {
     final c = compareBeds(a.bedNumber, b.bedNumber);
     return c != 0 ? c : a.name.toLowerCase().compareTo(b.name.toLowerCase());
@@ -225,6 +267,34 @@ List<Patient> sortPatients(List<Patient> list, PatientSort sort, Map<String, Pat
       out.sort((a, b) {
         final ra = signals[a.id]?.attentionRank ?? 0, rb = signals[b.id]?.attentionRank ?? 0;
         if (ra != rb) return rb.compareTo(ra);
+        return byBed(a, b);
+      });
+    case PatientSort.consultant:
+      // A–Z by consultant, patients without one last.
+      out.sort((a, b) {
+        final ca = a.consultant?.trim().toLowerCase() ?? '', cb = b.consultant?.trim().toLowerCase() ?? '';
+        if (ca.isEmpty != cb.isEmpty) return ca.isEmpty ? 1 : -1;
+        final c = ca.compareTo(cb);
+        return c != 0 ? c : byBed(a, b);
+      });
+    case PatientSort.age:
+      out.sort((a, b) {
+        final c = ageInDays(a, at).compareTo(ageInDays(b, at));
+        return c != 0 ? c : byBed(a, b);
+      });
+    case PatientSort.admissionType:
+      // Emergency, elective, referred, then not set.
+      out.sort((a, b) {
+        final ta = a.admissionType?.index ?? AdmissionType.values.length;
+        final tb = b.admissionType?.index ?? AdmissionType.values.length;
+        return ta != tb ? ta.compareTo(tb) : byBed(a, b);
+      });
+    case PatientSort.postOp:
+      // Most recent surgery first (POD 0 at the top); no surgery last.
+      out.sort((a, b) {
+        final pa = postOpDay(a.operatedOn, at), pb = postOpDay(b.operatedOn, at);
+        if ((pa == null) != (pb == null)) return pa == null ? 1 : -1;
+        if (pa != null && pb != null && pa != pb) return pa.compareTo(pb);
         return byBed(a, b);
       });
   }

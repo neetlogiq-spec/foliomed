@@ -56,6 +56,7 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
   AgeUnit _ageUnit = AgeUnit.years;
   String _gender = 'Male';
   String? _bloodGroup;
+  AdmissionType? _admissionType;
   String? _wardId;
   DateTime? _bornAt;
   int? _gaWeeks;
@@ -110,6 +111,7 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
       _diagnosis.text = p.diagnosis;
       _gender = p.gender.isEmpty ? 'Male' : p.gender;
       _bloodGroup = _bloodGroups.contains(p.bloodGroup) ? p.bloodGroup : null;
+      _admissionType = p.admissionType;
       if (p.birthWeightG != null) {
         _birthWeight.text = (p.birthWeightG! / 1000)
             .toStringAsFixed(3)
@@ -186,6 +188,9 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
       consultant: _consultant.text.trim().isEmpty ? null : _consultant.text.trim(),
       diagnosis: diagnosis,
       bloodGroup: _bloodGroup,
+      admissionType: _admissionType,
+      operatedOn: old?.operatedOn,
+      expectedDischargeOn: old?.expectedDischargeOn,
       admittedAt: old?.admittedAt ?? DateTime.now(),
       status: old?.status ?? PatientStatus.admitted,
       dischargedAt: old?.dischargedAt,
@@ -723,6 +728,19 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
       dividerIndent: 16,
       children: [
         InsetTextRow(label: 'Bed', controller: _bed, placeholder: 'Optional'),
+        SettingsRow(
+          title: 'Admission type',
+          value: _admissionType?.label ?? 'Not set',
+          onTap: () async {
+            final t = await showOptionSheet<String>(
+              context,
+              title: 'Admission type',
+              selected: _admissionType?.name ?? '',
+              options: {for (final t in AdmissionType.values) t.name: t.label, '': 'Not set'},
+            );
+            if (t != null) setState(() => _admissionType = AdmissionType.fromName(t));
+          },
+        ),
         InsetTextRow(
           label: 'Consultant',
           controller: _consultant,
