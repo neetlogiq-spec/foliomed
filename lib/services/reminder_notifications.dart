@@ -140,7 +140,8 @@ class ReminderNotifications {
 /// What the phone notification says for each kind of reminder.
 @visibleForTesting
 String notificationBody(PatientReminder r) {
-  final who = r.patientName.isEmpty ? 'Patient' : r.patientName;
+  // No patient name: an alert can be seen by anyone near the phone.
+  const who = 'A patient';
   return switch (r.kind) {
     'newborn_prep' =>
       '$who — get ready: CBC, TSH, blood grouping, TSB, RFT and OAE.',
