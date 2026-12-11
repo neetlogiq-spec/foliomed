@@ -32,6 +32,8 @@ class ReminderNotifications {
     channelDescription: 'Investigations and other timed tasks for your wards',
     importance: Importance.high,
     priority: Priority.high,
+    // A locked phone shows only that a reminder came, not the patient.
+    visibility: NotificationVisibility.private,
   );
 
   static bool get isSupported =>
